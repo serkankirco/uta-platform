@@ -1,0 +1,210 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Company {
+  id                  String         @id @default(uuid())
+  email               String         @unique
+  password            String
+  taxNumber           String?        @unique
+  name                String
+  logoUrl             String?
+  sector              String?
+  status              String         @default("PENDING_APPROVAL")
+  rating              Float          @default(0)
+  membershipType      String?        // e.g., 'BASIC', 'PRO', 'ENTERPRISE'
+  membershipExpiresAt DateTime?
+  createdAt           DateTime       @default(now())
+  bids                Bid[]
+  receivedConnections Connection[]   @relation("ReceivedConnections")
+  sentConnections     Connection[]   @relation("SentConnections")
+  notifications       Notification[]
+  sellerOrders        Order[]        @relation("SellerOrders")
+  orders              Order[]        @relation("BuyerOrders")
+  posts               Post[]
+  followers           Follow[]       @relation("Following")
+  following           Follow[]       @relation("Followers")
+  documents           Document[]
+  
+  // Messaging
+  conversations       Conversation[] @relation("CompanyConversations")
+  sentMessages        Message[]      @relation("SentMessages")
+}
+
+model Conversation {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  
+  participants Company[] @relation("CompanyConversations")
+  messages     Message[]
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  content        String
+  senderId       String
+  conversationId String
+  createdAt      DateTime     @default(now())
+  isRead         Boolean      @default(false)
+  
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  sender         Company      @relation("SentMessages", fields: [senderId], references: [id])
+}
+
+model Follow {
+  id          String   @id @default(uuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower    Company  @relation("Followers", fields: [followerId], references: [id])
+  following   Company  @relation("Following", fields: [followingId], references: [id])
+
+  @@unique([followerId, followingId])
+}
+
+model MembershipPlan {
+  id        String   @id @default(uuid())
+  name      String   @unique // e.g., 'Pro Paket'
+  price     Float
+  interval  String   @default("MONTHLY") // 'MONTHLY' or 'YEARLY'
+  features  String   // JSON stringified list of features
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Connection {
+  id         String   @id @default(uuid())
+  senderId   String
+  receiverId String
+  status     String   @default("PENDING")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  receiver   Company  @relation("ReceivedConnections", fields: [receiverId], references: [id])
+  sender     Company  @relation("SentConnections", fields: [senderId], references: [id])
+
+  @@unique([senderId, receiverId])
+}
+
+model Post {
+  id          String   @id @default(uuid())
+  title       String
+  type        String
+  content     String
+  mediaUrl    String?
+  category    String
+  budgetRange String?
+  companyId   String
+  createdAt   DateTime @default(now())
+  bids        Bid[]
+  orders      Order[]
+  company     Company  @relation(fields: [companyId], references: [id])
+}
+
+model Bid {
+  id            String   @id @default(uuid())
+  amount        Float
+  currency      String   @default("TRY")
+  note          String?
+  status        String   @default("PENDING")
+  postId        String
+  companyId     String
+  createdAt     DateTime @default(now())
+  counterAmount Float?
+  counterNote   String?
+  deliveryTime  String?
+  paymentTerms  String?
+  unit          String?
+  post          Post     @relation(fields: [postId], references: [id])
+  company       Company  @relation(fields: [companyId], references: [id])
+  orders        Order?
+}
+
+model Order {
+  id              String   @id @default(uuid())
+  amount          Float
+  currency        String   @default("TRY")
+  status          String   @default("PAYMENT_PENDING")
+  bidId           String   @unique
+  postId          String
+  buyerId         String
+  sellerId        String
+  paymentRef      String?
+  shippingAddress String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  seller          Company  @relation("SellerOrders", fields: [sellerId], references: [id])
+  buyer           Company  @relation("BuyerOrders", fields: [buyerId], references: [id])
+  post            Post     @relation(fields: [postId], references: [id])
+  bid             Bid      @relation(fields: [bidId], references: [id])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  companyId String
+  type      String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  company   Company  @relation(fields: [companyId], references: [id])
+}
+
+model Category {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  slug      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model Sector {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model SystemConfig {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model AdminUser {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("MODERATOR")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model Document {
+  id        String   @id @default(uuid())
+  title     String   // e.g., 'ISO 9001:2015'
+  type      String   // e.g., 'CERTIFICATE', 'TAX_ID', 'TRADE_REGISTRY'
+  fileUrl   String
+  status    String   @default("PENDING") // 'PENDING', 'VERIFIED', 'REJECTED'
+  companyId String
+  createdAt DateTime @default(now())
+  company   Company  @relation(fields: [companyId], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  action    String   
+  entity    String   
+  entityId  String?  
+  details   String?  
+  adminId   String?  // The id of the AdminUser who performed it
+  createdAt DateTime @default(now())
+}

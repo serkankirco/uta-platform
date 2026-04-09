@@ -1,0 +1,3 @@
+const fs = require('fs');
+const content = fs.readFileSync('c:\\Users\\sistem2\\.antigravity\\extensions\\.f1ecd9e1-3ce6-44ea-be56-75c256ea704a\\uta-platform\\frontend-web\\src\\app\\admin\\companies\\page.tsx', 'utf8');
+console.log(JSON.stringify(content.substring(2500, 3500)));
